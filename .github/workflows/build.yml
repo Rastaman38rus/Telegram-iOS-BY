@@ -9,7 +9,7 @@ permissions:
 
 jobs:
   build:
-    runs-on: macos-latest
+    runs-on: xcode-27
     defaults:
       run:
         shell: bash
@@ -29,11 +29,6 @@ jobs:
           submodules: false
           fetch-depth: 0
           persist-credentials: false
-      - name: Initialize submodules
-        run: |
-          set -euxo pipefail
-          git submodule sync --recursive
-          git -c protocol.version=2 submodule update --init --recursive
       - name: Select pinned Xcode
         run: |
           set -eu
@@ -48,6 +43,11 @@ jobs:
           done
           echo "::error::Xcode $version not installed"
           exit 1
+      - name: Initialize submodules
+        run: |
+          set -euxo pipefail
+          git submodule sync --recursive
+          git -c protocol.version=2 submodule update --init --recursive
       - name: Build release_arm64
         run: |
           set -eu
