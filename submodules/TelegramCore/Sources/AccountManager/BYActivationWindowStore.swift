@@ -1,7 +1,6 @@
 import Foundation
 import SwiftSignalKit
 
-@available(iOS 16.0, macOS 13.0, *)
 public final class BYActivationWindowStore: @unchecked Sendable {
     public static let shared = BYActivationWindowStore()
     private let lock = NSLock()
