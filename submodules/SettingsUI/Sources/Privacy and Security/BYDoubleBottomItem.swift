@@ -27,13 +27,9 @@ enum BYDoubleBottomItem {
 
     /// Combine with the controller's list state. Rebuild the list on zero to remove the row.
     static func countdown(for accountId: AccountRecordId) -> Signal<Int, NoError> {
-        guard #available(iOS 16.0, *) else {
-            return .single(0)
-        }
         return BYActivationWindowStore.shared.countdown(for: accountId)
     }
 
-    @available(iOS 16.0, *)
     struct SetupState {
         let currentAccountId: AccountRecordId
         let activeAccounts: Set<AccountRecordId>
@@ -42,7 +38,6 @@ enum BYDoubleBottomItem {
     }
 
     /// Read live account and passcode state at tap time. Any later write must revalidate separately.
-    @available(iOS 16.0, *)
     static func make(
         presentationData: ItemListPresentationData,
         sectionId: ItemListSectionId,
