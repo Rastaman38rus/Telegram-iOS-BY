@@ -40,13 +40,17 @@ public struct BYHiddenAccountSession {
         }
     }
 
-    public func visibleAccounts(_ accounts: [AccountRecordId]) -> [AccountRecordId] {
+    /// Pass the full live account list, not a list already filtered for display.
+    public mutating func visibleAccounts(_ accounts: [AccountRecordId]) -> [AccountRecordId] {
         guard let hidden = self.hidden, let access = self.access else { return [] }
         switch access {
         case .ordinary:
             return accounts.filter { !hidden.contains($0) }
         case let .hidden(id):
-            guard accounts.contains(id) else { return [] }
+            guard accounts.contains(id) else {
+                self.lock()
+                return []
+            }
             return accounts.filter { $0 == id || !hidden.contains($0) }
         }
     }
