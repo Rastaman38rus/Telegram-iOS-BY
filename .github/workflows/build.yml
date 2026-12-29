@@ -43,6 +43,49 @@ jobs:
           done
           echo "::error::Xcode $version not installed"
           exit 1
+      - name: Refresh and verify local fake signing profiles
+        run: |
+          set -eu
+          cd build-system/fake-codesigning
+          export OPENSSL="$(brew --prefix openssl@3)/bin/openssl"
+          python3 -u - <<'PY'
+          import os, plistlib, subprocess, tempfile, uuid
+          from datetime import datetime, timedelta, timezone
+          from pathlib import Path
+
+          def ssl(*args, data=None):
+              return subprocess.check_output([os.environ['OPENSSL'], *args], input=data)
+
+          now = datetime.now(timezone.utc).replace(tzinfo=None, microsecond=0)
+          profiles = sorted(Path('profiles').glob('*.mobileprovision'))
+          if not profiles:
+              raise SystemExit('Missing test profiles')
+          with tempfile.TemporaryDirectory() as tmp:
+              identity = Path(tmp) / 'test.pem'
+              ssl('pkcs12', '-legacy', '-in', 'certs/SelfSigned.p12', '-passin', 'pass:', '-nodes', '-out', identity)
+              cert = ssl('x509', '-in', identity, '-outform', 'DER')
+              ssl('x509', '-in', identity, '-checkend', str(365*86400), '-noout')
+              for path in profiles:
+                  profile = plistlib.loads(subprocess.check_output(['security', 'cms', '-D', '-i', path]))
+                  expiry = profile['ExpirationDate']
+                  print(path.name, 'expires', expiry, 'UTC')
+                  if expiry > now + timedelta(days=1):
+                      continue
+                  if cert not in profile['DeveloperCertificates']:
+                      raise SystemExit(f'{path}: unexpected test identity')
+                  profile.update(CreationDate=now, ExpirationDate=now+timedelta(days=365), TimeToLive=365, UUID=str(uuid.uuid4()).upper())
+                  payload = plistlib.dumps(profile)
+                  signed = ssl('cms', '-sign', '-binary', '-nodetach', '-md', 'sha256', '-signer', identity, '-inkey', identity, '-outform', 'DER', data=payload)
+                  verified = ssl('cms', '-verify', '-binary', '-inform', 'DER', '-CAfile', identity, '-purpose', 'any', data=signed)
+                  if verified != payload:
+                      raise SystemExit(f'{path}: test profile verification failed')
+                  path.write_bytes(signed)
+                  decoded = plistlib.loads(subprocess.check_output(['security', 'cms', '-D', '-i', path]))
+                  if decoded != profile:
+                      raise SystemExit(f'{path}: profile round trip failed')
+                  print('Test profile regenerated:', path.name, profile['ExpirationDate'])
+          print('Checked test profiles:', len(profiles))
+          PY
       - name: Initialize submodules
         run: |
           set -euxo pipefail
