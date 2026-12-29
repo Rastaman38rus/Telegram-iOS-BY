@@ -26,9 +26,14 @@ jobs:
           done
       - uses: actions/checkout@v4
         with:
-          submodules: recursive
+          submodules: false
           fetch-depth: 0
           persist-credentials: false
+      - name: Initialize submodules
+        run: |
+          set -euxo pipefail
+          git submodule sync --recursive
+          git -c protocol.version=2 submodule update --init --recursive
       - name: Select pinned Xcode
         run: |
           set -eu
