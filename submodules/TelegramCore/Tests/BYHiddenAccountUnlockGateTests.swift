@@ -1,0 +1,43 @@
+import XCTest
+import TelegramCore
+
+final class BYHiddenAccountUnlockGateTests: XCTestCase {
+    private let ordinary = AccountRecordId(rawValue: 1)
+    private let hidden = AccountRecordId(rawValue: 2)
+
+    func testWaitsForReadyAccount() throws {
+        let ids = [self.ordinary, self.hidden]
+        var gate = BYHiddenAccountUnlockGate()
+        gate.configure(hidden: [self.hidden])
+        let wrong = try XCTUnwrap(gate.beginAfterVerification(.hidden(self.hidden), accounts: ids, current: self.ordinary))
+        XCTAssertEqual(gate.visibleAccounts(ids), [])
+        XCTAssertFalse(gate.confirm(wrong, foreground: self.ordinary, accounts: ids))
+        XCTAssertFalse(gate.confirm(wrong, foreground: self.hidden, accounts: ids))
+        let right = try XCTUnwrap(gate.beginAfterVerification(.hidden(self.hidden), accounts: ids, current: self.ordinary))
+        XCTAssertEqual(right.target, self.hidden)
+        XCTAssertTrue(gate.confirm(right, foreground: self.hidden, accounts: ids))
+        XCTAssertEqual(gate.visibleAccounts(ids), ids)
+    }
+
+    func testSupersededAttemptCannotReleaseCover() throws {
+        let ids = [self.ordinary, self.hidden]
+        var gate = BYHiddenAccountUnlockGate()
+        gate.configure(hidden: [self.hidden])
+        let old = try XCTUnwrap(gate.beginAfterVerification(.hidden(self.hidden), accounts: ids, current: self.ordinary))
+        gate.lock()
+        let new = try XCTUnwrap(gate.beginAfterVerification(.hidden(self.hidden), accounts: ids, current: self.ordinary))
+        XCTAssertFalse(gate.confirm(old, foreground: self.hidden, accounts: ids))
+        XCTAssertEqual(gate.visibleAccounts(ids), [])
+        XCTAssertTrue(gate.confirm(new, foreground: self.hidden, accounts: ids))
+    }
+
+    func testRemovingTargetCancelsPendingAttempt() throws {
+        let ids = [self.ordinary, self.hidden]
+        var gate = BYHiddenAccountUnlockGate()
+        gate.configure(hidden: [self.hidden])
+        let attempt = try XCTUnwrap(gate.beginAfterVerification(.hidden(self.hidden), accounts: ids, current: self.ordinary))
+        XCTAssertEqual(gate.visibleAccounts([self.ordinary]), [])
+        XCTAssertFalse(gate.confirm(attempt, foreground: self.hidden, accounts: ids))
+        XCTAssertEqual(gate.visibleAccounts(ids), [])
+    }
+}
