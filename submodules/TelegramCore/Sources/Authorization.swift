@@ -36,6 +36,8 @@ func switchToAuthorizedAccount(transaction: AccountManagerModifier<TelegramAccou
     })
     transaction.setCurrentId(account.id)
     transaction.removeAuth()
+
+BYActivationWindowStore.shared.didAuthorize(account.id)
 }
 
 private struct Regex {
