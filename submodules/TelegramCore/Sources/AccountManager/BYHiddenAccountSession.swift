@@ -7,6 +7,7 @@ public struct BYHiddenAccountSession {
 
     private var hidden: Set<AccountRecordId>?
     private var access: VerifiedAccess?
+    private var lastOrdinary: AccountRecordId?
 
     public init() {}
 
@@ -14,6 +15,7 @@ public struct BYHiddenAccountSession {
     public mutating func configure(hidden: Set<AccountRecordId>?) {
         if self.hidden != hidden {
             self.lock()
+            self.lastOrdinary = nil
             self.hidden = hidden
         }
     }
@@ -26,13 +28,17 @@ public struct BYHiddenAccountSession {
     public mutating func activate(_ verified: VerifiedAccess, accounts: [AccountRecordId], current: AccountRecordId?) -> AccountRecordId? {
         self.lock()
         guard let hidden = self.hidden else { return nil }
+        if let current = current, accounts.contains(current), !hidden.contains(current) {
+            self.lastOrdinary = current
+        }
         switch verified {
         case .ordinary:
             let ordinary = accounts.filter { !hidden.contains($0) }
             guard let first = ordinary.first else { return nil }
+            let target = self.lastOrdinary.flatMap { ordinary.contains($0) ? $0 : nil } ?? first
+            self.lastOrdinary = target
             self.access = verified
-            if let current = current, ordinary.contains(current) { return current }
-            return first
+            return target
         case let .hidden(id):
             guard hidden.contains(id), accounts.contains(id) else { return nil }
             self.access = verified
@@ -51,7 +57,7 @@ public struct BYHiddenAccountSession {
                 self.lock()
                 return []
             }
-            return accounts.filter { $0 == id || !hidden.contains($0) }
+            return [id]
         }
     }
 }
