@@ -9,11 +9,21 @@ permissions:
 
 jobs:
   build:
-    runs-on: macos-27
+    runs-on: macos-latest
     defaults:
       run:
         shell: bash
     steps:
+      - name: Inspect runner
+        run: |
+          sw_vers
+          uname -m
+          echo "Image: ${ImageOS:-unknown} ${ImageVersion:-unknown}"
+          df -h /Users
+          for app in /Applications/Xcode*.app; do
+            echo "$app"
+            /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Contents/Info.plist" || true
+          done
       - uses: actions/checkout@v4
         with:
           submodules: recursive
@@ -22,7 +32,6 @@ jobs:
       - name: Select pinned Xcode
         run: |
           set -eu
-          sw_vers
           version=$(python3 -c 'import json; print(json.load(open("versions.json"))["xcode"])')
           for app in /Applications/Xcode*.app; do
             actual=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Contents/Info.plist" || true)
@@ -33,7 +42,6 @@ jobs:
             fi
           done
           echo "::error::Xcode $version not installed"
-          ls /Applications
           exit 1
       - name: Build release_arm64
         run: |
