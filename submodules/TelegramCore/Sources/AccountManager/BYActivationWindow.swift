@@ -1,6 +1,7 @@
 import Foundation
 
 /// Create only on successful new login, never when restoring a saved session.
+@available(iOS 16.0, macOS 13.0, *)
 public struct BYActivationWindow {
     public enum Step: Equatable {
         case unavailable
