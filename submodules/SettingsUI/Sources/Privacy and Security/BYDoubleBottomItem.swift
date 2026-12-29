@@ -1,6 +1,9 @@
+import Foundation
 import UIKit
 import Display
 import ItemListUI
+import SwiftSignalKit
+import TelegramCore
 import TelegramPresentationData
 import PresentationDataUtils
 
@@ -22,7 +25,45 @@ enum BYDoubleBottomItem {
         }
     }()
 
-    static func make(presentationData: ItemListPresentationData, sectionId: ItemListSectionId, title: String = "Двойное дно", value: String, open: @escaping () -> Void) -> ItemListDisclosureItem {
-        return ItemListDisclosureItem(presentationData: presentationData, icon: icon, title: title, label: value, sectionId: sectionId, style: .blocks, action: open)
+    /// Combine with the controller's list state. Rebuild the list on zero to remove the row.
+    static func countdown(for accountId: AccountRecordId) -> Signal<Int, NoError> {
+        guard #available(iOS 16.0, *) else {
+            return .single(0)
+        }
+        return BYActivationWindowStore.shared.countdown(for: accountId)
+    }
+
+    @available(iOS 16.0, *)
+    struct SetupState {
+        let currentAccountId: AccountRecordId
+        let activeAccounts: Set<AccountRecordId>
+        let hiddenAccounts: Set<AccountRecordId>?
+        let hasMainPasscode: Bool
+    }
+
+    /// Read live account and passcode state at tap time. Any later write must revalidate separately.
+    @available(iOS 16.0, *)
+    static func make(
+        presentationData: ItemListPresentationData,
+        sectionId: ItemListSectionId,
+        title: String = "Двойное дно",
+        accountId: AccountRecordId,
+        secondsLeft: Int,
+        readSetupState: @escaping () -> SetupState?,
+        open: @escaping (BYActivationWindow.Step) -> Void
+    ) -> ItemListDisclosureItem? {
+        guard secondsLeft > 0 else { return nil }
+        let value = String(format: "%02d:%02d", secondsLeft / 60, secondsLeft % 60)
+        return ItemListDisclosureItem(presentationData: presentationData, icon: self.icon, title: title, label: value, sectionId: sectionId, style: .blocks, action: {
+            guard let state = readSetupState(), state.currentAccountId == accountId else { return }
+            let step = BYActivationWindowStore.shared.step(
+                current: accountId,
+                active: state.activeAccounts,
+                hidden: state.hiddenAccounts,
+                hasMainPasscode: state.hasMainPasscode
+            )
+            guard step != .unavailable else { return }
+            open(step)
+        })
     }
 }
