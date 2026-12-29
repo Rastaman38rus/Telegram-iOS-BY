@@ -19,7 +19,21 @@ public final class BYActivationWindowStore: @unchecked Sendable {
         changes.set(value)
     }
 
-    private func snapshot() -> BYActivationWindow? {
+    /// Switching away and back must not revive an outstanding setup ticket.
+    func didLeave(_ account: AccountRecordId) {
+        lock.lock()
+        guard window?.account == account else {
+            lock.unlock()
+            return
+        }
+        window = nil
+        revision &+= 1
+        let value = revision
+        lock.unlock()
+        changes.set(value)
+    }
+
+    func snapshot() -> BYActivationWindow? {
         lock.lock()
         defer { lock.unlock() }
         return window

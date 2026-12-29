@@ -70,6 +70,13 @@ public struct BYHiddenAccountUnlockGate {
         return true
     }
 
+    /// Filter a full coordinator snapshot before loading peers or unread counts.
+    public mutating func visibleSnapshot<Context>(primaryId: AccountRecordId?, accounts: [(AccountRecordId, Context, Int32)]) -> (primary: Context?, accounts: [(AccountRecordId, Context, Int32)]) {
+        let allowed = Set(self.visibleAccounts(accounts.map { $0.0 }))
+        let filtered = accounts.filter { allowed.contains($0.0) }
+        return (filtered.first(where: { $0.0 == primaryId })?.1, filtered)
+    }
+
     /// Pass the complete live list on every account update, including while locked.
     public mutating func visibleAccounts(_ accounts: [AccountRecordId]) -> [AccountRecordId] {
         if let pending = self.pending {
