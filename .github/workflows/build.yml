@@ -111,12 +111,30 @@ jobs:
             --configurationPath=build-system/appstore-configuration.json \
             --codesigningInformationPath=build-system/fake-codesigning \
             --configuration=release_arm64 --buildNumber="$BUILD_NUMBER"
+      - name: Collect IPA from bazel-bin
+        run: |
+          set -eu
+          cd /Users/Shared/telegram-ios
           out="$RUNNER_TEMP/artifacts"
-          mkdir -p "$out" build/DSYMs
-          cp bazel-out/applebin_ios-ios_arm*-opt-ST-*/bin/Telegram/Telegram.ipa "$out/"
-          cp -R bazel-out/applebin_ios-ios_arm*-opt-ST-*/bin/Telegram/*.dSYM build/DSYMs/
-          zip -qr "$out/Telegram.DSYMs.zip" build/DSYMs
-      - name: Publish unsigned IPA and symbols
+          mkdir -p "$out"
+          cp bazel-bin/Telegram/Telegram.ipa "$out/"
+          test -s "$out/Telegram.ipa"
+          ls -lh "$out/Telegram.ipa"
+      - name: Back up IPA before packaging symbols
+        uses: actions/upload-artifact@v4
+        continue-on-error: true
+        with:
+          name: Telegram-IPA-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/artifacts/Telegram.ipa
+          if-no-files-found: error
+          compression-level: 0
+      - name: Package dSYMs from bazel-bin
+        run: |
+          set -eu
+          cd /Users/Shared/telegram-ios/bazel-bin/Telegram
+          zip -qr "$RUNNER_TEMP/artifacts/Telegram.DSYMs.zip" ./*.dSYM
+          ls -lh "$RUNNER_TEMP/artifacts"
+      - name: Publish test-signed IPA and symbols
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -124,4 +142,4 @@ jobs:
           gh release create "build-$BUILD_NUMBER" Telegram.ipa Telegram.DSYMs.zip \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "Telegram $APP_VERSION ($BUILD_NUMBER)" \
-            --notes "Unsigned Telegram for iOS $APP_VERSION ($BUILD_NUMBER)"
+            --notes "Test-signed Telegram for iOS $APP_VERSION ($BUILD_NUMBER). Re-sign before installation."
