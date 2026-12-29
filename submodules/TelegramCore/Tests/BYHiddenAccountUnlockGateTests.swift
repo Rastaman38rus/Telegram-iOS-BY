@@ -16,7 +16,7 @@ final class BYHiddenAccountUnlockGateTests: XCTestCase {
         let right = try XCTUnwrap(gate.beginAfterVerification(.hidden(self.hidden), accounts: ids, current: self.ordinary))
         XCTAssertEqual(right.target, self.hidden)
         XCTAssertTrue(gate.confirm(right, foreground: self.hidden, accounts: ids))
-        XCTAssertEqual(gate.visibleAccounts(ids), ids)
+        XCTAssertEqual(gate.visibleAccounts(ids), [self.hidden])
     }
 
     func testSupersededAttemptCannotReleaseCover() throws {
