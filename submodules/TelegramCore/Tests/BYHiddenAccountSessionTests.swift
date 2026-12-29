@@ -10,7 +10,6 @@ final class BYHiddenAccountSessionTests: XCTestCase {
         session.configure(hidden: [b, c])
         XCTAssertEqual(session.activate(.hidden(b), accounts: ids, current: a), b)
         XCTAssertEqual(session.visibleAccounts(ids), [a, b])
-        XCTAssertEqual(session.visibleAccounts([a, c]), [])
         XCTAssertEqual(session.activate(.ordinary, accounts: ids, current: b), a)
         XCTAssertEqual(session.visibleAccounts(ids), [a])
         session.lock()
@@ -21,5 +20,19 @@ final class BYHiddenAccountSessionTests: XCTestCase {
         XCTAssertEqual(session.activate(.hidden(c), accounts: ids, current: a), c)
         session.configure(hidden: nil)
         XCTAssertEqual(session.visibleAccounts(ids), [])
+    }
+
+    func testReappearingAccountRequiresFreshVerification() {
+        let ordinary = AccountRecordId(rawValue: 1)
+        let hidden = AccountRecordId(rawValue: 2)
+        let ids = [ordinary, hidden]
+        var session = BYHiddenAccountSession()
+        session.configure(hidden: [hidden])
+        XCTAssertEqual(session.activate(.hidden(hidden), accounts: ids, current: ordinary), hidden)
+        XCTAssertEqual(session.visibleAccounts(ids), ids)
+        XCTAssertEqual(session.visibleAccounts([ordinary]), [])
+        XCTAssertEqual(session.visibleAccounts(ids), [])
+        XCTAssertEqual(session.activate(.hidden(hidden), accounts: ids, current: ordinary), hidden)
+        XCTAssertEqual(session.visibleAccounts(ids), ids)
     }
 }
