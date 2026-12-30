@@ -911,7 +911,7 @@ private final class NotificationServiceHandler {
                             if let notificationEncryptionKeyId = backupData.data?.notificationEncryptionKeyId {
                                 if keyId == notificationEncryptionKeyId {
                                     if listRecord.attributes.contains(.byHidden) {
-                                        let content = NotificationContent(isLockedMessage: nil)
+                                        var content = NotificationContent(isLockedMessage: nil)
                                         content.body = isLockedMessage ?? "You have a new message"
                                         updateCurrentContent(content)
                                         completed()
