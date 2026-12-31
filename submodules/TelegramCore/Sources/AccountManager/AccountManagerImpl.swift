@@ -312,6 +312,9 @@ final class AccountManagerImpl<Types: AccountManagerTypes> {
                 return nil
             }
         }, setCurrentId: { id in
+            if let previous = self.currentAtomicState.currentRecordId, previous != id {
+                BYActivationWindowStore.shared.didLeave(previous)
+            }
             self.currentAtomicState.currentRecordId = id
             self.currentMetadataOperations.append(.updateCurrentAccountId(id))
             self.currentAtomicStateUpdated = true

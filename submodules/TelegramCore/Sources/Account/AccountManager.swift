@@ -20,6 +20,7 @@ public enum TelegramAccountRecordAttribute: AccountRecordAttribute, Equatable {
         case environment
         case sortOrder
         case loggedOut
+        case byHidden
         case supportUserInfo
         case legacyRootObject = "_"
     }
@@ -28,6 +29,7 @@ public enum TelegramAccountRecordAttribute: AccountRecordAttribute, Equatable {
     case environment(AccountEnvironmentAttribute)
     case sortOrder(AccountSortOrderAttribute)
     case loggedOut(LoggedOutAccountAttribute)
+    case byHidden
     case supportUserInfo(AccountSupportUserInfo)
 
     public init(from decoder: Decoder) throws {
@@ -41,6 +43,8 @@ public enum TelegramAccountRecordAttribute: AccountRecordAttribute, Equatable {
             self = .sortOrder(sortOrder)
         } else if let loggedOut = try? container.decodeIfPresent(LoggedOutAccountAttribute.self, forKey: .loggedOut) {
             self = .loggedOut(loggedOut)
+        } else if try container.decodeIfPresent(Bool.self, forKey: .byHidden) == true {
+            self = .byHidden
         } else if let supportUserInfo = try? container.decodeIfPresent(AccountSupportUserInfo.self, forKey: .supportUserInfo) {
             self = .supportUserInfo(supportUserInfo)
         } else {
@@ -71,6 +75,8 @@ public enum TelegramAccountRecordAttribute: AccountRecordAttribute, Equatable {
             try container.encode(sortOrder, forKey: .sortOrder)
         case let .loggedOut(loggedOut):
             try container.encode(loggedOut, forKey: .loggedOut)
+        case .byHidden:
+            try container.encode(true, forKey: .byHidden)
         case let .supportUserInfo(supportUserInfo):
             try container.encode(supportUserInfo, forKey: .supportUserInfo)
         }

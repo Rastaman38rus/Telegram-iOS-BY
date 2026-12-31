@@ -1588,6 +1588,7 @@ public protocol SharedAccountContext: AnyObject {
     var callManager: PresentationCallManager? { get }
     var contactDataManager: DeviceContactDataManager? { get }
     
+    var accountPickerContexts: Signal<(primary: AccountContext?, accounts: [(AccountRecordId, AccountContext, Int32)], currentAuth: UnauthorizedAccount?), NoError> { get }
     var activeAccountContexts: Signal<(primary: AccountContext?, accounts: [(AccountRecordId, AccountContext, Int32)], currentAuth: UnauthorizedAccount?), NoError> { get }
     /// On a cold start with several accounts, the primary account's context as soon as it is ready, before
     /// `activeAccountContexts` publishes it together with the others; it emits nothing in any other case, nor once
@@ -2456,6 +2457,10 @@ public protocol WalletCollectibleStickerHost: AnyObject {
     func beginStickerTearOff(collectible: WalletContext.Collectible, sourceView: UIView, location: CGPoint) -> Bool
     func updateStickerTearOff(location: CGPoint)
     func endStickerTearOff()
+}
+
+public extension SharedAccountContext {
+    var accountPickerContexts: Signal<(primary: AccountContext?, accounts: [(AccountRecordId, AccountContext, Int32)], currentAuth: UnauthorizedAccount?), NoError> { self.activeAccountContexts }
 }
 
 public extension SharedAccountContext {

@@ -707,9 +707,16 @@ private enum SharedDataKeyValues: Int32 {
     case networkEngineState = 13
     case leanSyncCoreSettings = 14
     case leanSyncCoreServerKeys = 15
+    case byHiddenAccounts = 16
 }
 
 public struct SharedDataKeys {
+    public static let byHiddenAccounts: ValueBoxKey = {
+        let key = ValueBoxKey(length: 4)
+        key.setInt32(0, value: SharedDataKeyValues.byHiddenAccounts.rawValue)
+        return key
+    }()
+
     public static let loggingSettings: ValueBoxKey = {
         let key = ValueBoxKey(length: 4)
         key.setInt32(0, value: SharedDataKeyValues.loggingSettings.rawValue)

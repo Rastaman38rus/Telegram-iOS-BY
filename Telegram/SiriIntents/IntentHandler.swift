@@ -31,6 +31,7 @@ func usableAccountRecordId(_ record: AccountRecord<TelegramAccountManagerTypes.A
     guard let record else {
         return nil
     }
+    guard !record.attributes.contains(.byHidden) else { return nil }
     for attribute in record.attributes {
         if case .loggedOut = attribute {
             return nil
@@ -212,7 +213,7 @@ class DefaultIntentHandler: INExtension, INSendMessageIntentHandling, INSearchFo
         self.allAccounts.set(accountRecords
         |> map { view -> [(AccountRecordId, PeerId, Bool)] in
             var result: [(AccountRecordId, Int, PeerId, Bool)] = []
-            for record in view.records {
+            for record in view.records where !record.attributes.contains(.byHidden) {
                 let isLoggedOut = record.attributes.contains(where: { attribute in
                     if case .loggedOut = attribute {
                         return true
@@ -1037,7 +1038,7 @@ private final class WidgetIntentHandler {
         }
         
         var result: [(AccountRecordId, Int, PeerId, Bool)] = []
-        for record in view.records {
+        for record in view.records where !record.attributes.contains(.byHidden) {
             let isLoggedOut = record.attributes.contains(where: { attribute in
                 if case .loggedOut = attribute {
                     return true
