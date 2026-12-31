@@ -12,6 +12,12 @@ import OverlayStatusController
 private let blackYardLobbyUsername = "LobbyYard_bot"
 private let blackYardEscrowUsername = "escrowby_bot"
 
+let blackYardAppVersion: String = {
+    let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "—"
+    let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "—"
+    return "\(version) (\(build))"
+}()
+
 // MARK: - BY Settings
 
 private enum BYSettingsSection: Int32 {
@@ -75,7 +81,7 @@ public func bySettingsController(context: AccountContext) -> ViewController {
     |> map { presentationData -> (ItemListControllerState, (ItemListNodeState, Any)) in
         let entries: [BYSettingsEntry] = [
             .header(presentationData.theme, "BLACK YARD"),
-            .info(presentationData.theme, "Кастомные настройки Black Yard появятся здесь.")
+            .info(presentationData.theme, "Версия приложения: \(blackYardAppVersion)")
         ]
         let controllerState = ItemListControllerState(presentationData: ItemListPresentationData(presentationData), title: .text("Настройки BY"), leftNavigationButton: nil, rightNavigationButton: nil, backNavigationButton: ItemListBackButton(title: presentationData.strings.Common_Back))
         let listState = ItemListNodeState(presentationData: ItemListPresentationData(presentationData), entries: entries, style: .blocks, animateChanges: false)

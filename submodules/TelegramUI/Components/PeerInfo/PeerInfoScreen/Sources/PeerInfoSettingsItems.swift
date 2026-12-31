@@ -157,6 +157,9 @@ func settingsItems(data: PeerInfoScreenData?, context: AccountContext, presentat
         items[.myProfile]!.append(PeerInfoScreenDisclosureItem(id: 1, text: "Black Yard", icon: PresentationResourcesSettings.bot, action: {
             interaction.getController()?.push(blackYardController(context: context))
         }))
+        items[.myProfile]!.append(PeerInfoScreenDisclosureItem(id: 2, label: .text(blackYardAppVersion), text: "Настройки BY", icon: PresentationResourcesSettings.myProfile, action: {
+            interaction.getController()?.push(bySettingsController(context: context))
+        }))
         
         if WalletConfiguration.with(appConfiguration: context.currentAppConfiguration.with { $0 }).isAvailable {
             let balanceText: NSAttributedString
