@@ -38,6 +38,11 @@ final class NotificationRecipientAccountTests: XCTestCase {
 
     // MARK: - When, and which name
 
+    func testHiddenAccountDoesNotTriggerRecipientName() {
+        let hidden = AccountRecord<TelegramAccountManagerTypes.Attribute>(id: AccountRecordId(rawValue: 2), attributes: [.byHidden], temporarySessionId: nil)
+        XCTAssertFalse(notificationsNameRecipientAccount(records: [self.record(1), hidden], notificationsFromAllAccounts: true, isCurrentAccount: true))
+    }
+
     func testASingleAccountIsNotNamed() {
         XCTAssertFalse(notificationsNameRecipientAccount(records: [self.record(1)], notificationsFromAllAccounts: true, isCurrentAccount: true))
         XCTAssertFalse(notificationsNameRecipientAccount(records: [self.record(1)], notificationsFromAllAccounts: false, isCurrentAccount: true))

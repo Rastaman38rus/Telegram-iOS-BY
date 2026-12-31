@@ -22,6 +22,11 @@ final class UsableAccountRecordTests: XCTestCase {
         XCTAssertNil(usableAccountRecordId(record))
     }
 
+    func testHiddenCurrentRecordIsNotUsable() {
+        let record = AccountRecord<TelegramAccountManagerTypes.Attribute>(id: self.id, attributes: [.byHidden], temporarySessionId: nil)
+        XCTAssertNil(usableAccountRecordId(record))
+    }
+
     func testNoCurrentRecordIsNoAccount() {
         XCTAssertNil(usableAccountRecordId(nil))
     }

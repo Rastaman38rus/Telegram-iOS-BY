@@ -217,6 +217,44 @@ public final class SharedAccountContextImpl: SharedAccountContext {
     public var activeAccountContexts: Signal<(primary: AccountContext?, accounts: [(AccountRecordId, AccountContext, Int32)], currentAuth: UnauthorizedAccount?), NoError> {
         return self.activeAccountsPromise.get()
     }
+    private var pickerGate = BYHiddenAccountUnlockGate()
+    private let pickerRevision = ValuePromise<Int>(0)
+    private var pickerVersion = 0
+
+    private let pickerDisposable = MetaDisposable()
+    private var pickerHidden: Set<AccountRecordId>?
+    private var pickerLocked = true
+    private var pickerEnabled = true
+
+    private func refreshPicker(hidden: Set<AccountRecordId>, locked: Bool) {
+        precondition(Thread.isMainThread)
+        guard self.pickerHidden != hidden || self.pickerLocked != locked else { return }
+        if self.pickerHidden != hidden {
+            self.pickerGate.configure(hidden: hidden)
+            self.pickerHidden = hidden
+        }
+        self.pickerLocked = locked
+        self.pickerEnabled = !hidden.isEmpty
+        self.pickerGate.lock()
+        self.pickerVersion &+= 1
+        self.pickerRevision.set(self.pickerVersion)
+    }
+
+    public var accountPickerContexts: Signal<(primary: AccountContext?, accounts: [(AccountRecordId, AccountContext, Int32)], currentAuth: UnauthorizedAccount?), NoError> {
+        return combineLatest(self.activeAccountContexts, self.pickerRevision.get())
+        |> deliverOnMainQueue
+        |> map { [weak self] value, _ in
+            guard let self = self else { return (nil, [], nil) }
+            guard self.pickerEnabled else { return value }
+            guard !self.pickerLocked else { return (nil, [], nil) }
+            // The primary record is not proof that a hidden UI is ready.
+            if let hidden = self.pickerHidden, let primary = value.primary, !hidden.contains(primary.account.id) {
+                return (primary, value.accounts.filter { !hidden.contains($0.0) }, nil)
+            }
+            let snapshot = self.pickerGate.visibleSnapshot(primaryId: value.primary?.account.id, accounts: value.accounts)
+            return (snapshot.primary, snapshot.accounts, nil)
+        }
+    }
     private var didPublishActiveAccounts = false
     private let launchPrimaryAccountContextPromise = Promise<AccountContext?>()
     /// The primary account's context on a cold start with several accounts, as soon as it is ready and before
@@ -663,6 +701,16 @@ public final class SharedAccountContextImpl: SharedAccountContext {
         
         let startTime = CFAbsoluteTimeGetCurrent()
         
+        let pickerRecords = accountManager.accountRecords()
+        |> map { view in Set(view.records.filter { $0.attributes.contains(.byHidden) }.map { $0.id }) }
+        |> distinctUntilChanged
+        let pickerLock: Signal<Bool, NoError> = applicationBindings.isMainApp ? (combineLatest(appLockContext.isPasscodeLocked, applicationBindings.applicationInForeground)
+        |> map { locked, foreground in locked || !foreground }) : .single(false)
+        self.pickerDisposable.set((combineLatest(pickerRecords, pickerLock)
+        |> deliverOnMainQueue).startStrict(next: { [weak self] hidden, locked in
+            self?.refreshPicker(hidden: hidden, locked: locked)
+        }))
+
         let differenceDisposable = MetaDisposable()
         let _ = (accountManager.accountRecords()
         |> map { view -> (AccountRecordId?, [AccountRecordId: AccountAttributes], (AccountRecordId, Bool)?) in
@@ -1282,6 +1330,7 @@ public final class SharedAccountContextImpl: SharedAccountContext {
     
     deinit {
         assertionFailure("SharedAccountContextImpl is not supposed to be deallocated")
+        self.pickerDisposable.dispose()
         self.registeredNotificationTokensDisposable.dispose()
         self.presentationDataDisposable.dispose()
         self.automaticMediaDownloadSettingsDisposable.dispose()

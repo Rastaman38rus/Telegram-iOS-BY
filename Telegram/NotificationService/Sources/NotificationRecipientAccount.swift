@@ -16,6 +16,7 @@ func notificationsNameRecipientAccount(records: [AccountRecord<TelegramAccountMa
         return false
     }
     let accountCount = records.filter { record in
+        guard !record.attributes.contains(.byHidden) else { return false }
         return !record.attributes.contains(where: { attribute in
             if case .loggedOut = attribute {
                 return true

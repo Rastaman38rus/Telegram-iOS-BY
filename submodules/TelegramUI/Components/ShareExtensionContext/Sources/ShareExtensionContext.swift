@@ -398,16 +398,21 @@ public class ShareRootControllerImpl {
                 isICloudEnabled: false
             )
             
-            let accountData: Signal<(ShareControllerEnvironment, ShareControllerAccountContext, [ShareControllerSwitchableAccount]), NoError> = initializationData.makeTempContext(
+            let accountData: Signal<(ShareControllerEnvironment, ShareControllerAccountContext, [ShareControllerSwitchableAccount]), ShareAuthorizationError> = initializationData.makeTempContext(
                 accountManager, appLockContext, applicationBindings, initialPresentationDataAndSettings!, networkArguments
             )
+            |> castError(ShareAuthorizationError.self)
             |> mapToSignal { context in
-                context.sharedContext.activeAccountContexts
-                |> filter { $0.primary != nil }
+                combineLatest(context.sharedContext.activeAccountContexts, accountManager.accountRecords())
+                |> filter { accounts, _ in accounts.primary != nil }
                 |> take(1)
-                |> mapToSignal { accounts -> Signal<(ShareControllerEnvironment, ShareControllerAccountContext, [ShareControllerSwitchableAccount]), NoError> in
-                    guard var primary = accounts.primary else { return .complete() }
-                    let contexts = accounts.accounts.map { $0.1 }
+                |> castError(ShareAuthorizationError.self)
+                |> mapToSignal { accounts, records -> Signal<(ShareControllerEnvironment, ShareControllerAccountContext, [ShareControllerSwitchableAccount]), ShareAuthorizationError> in
+                    let allowed = Set(records.records.filter { !$0.attributes.contains(.byHidden) }.map { $0.id })
+                    let contexts = accounts.accounts.filter { allowed.contains($0.0) }.map { $0.1 }
+                    guard var primary = accounts.primary, allowed.contains(primary.account.id) else {
+                        return .fail(.unauthorized)
+                    }
                     // A Saved Messages shortcut names its own account's user: open that account, where the
                     // peer is Saved Messages, rather than select it as a regular user in the primary one.
                     if let immediatePeerId, let context = contexts.first(where: { $0.account.peerId == immediatePeerId }) {
@@ -421,6 +426,7 @@ public class ShareRootControllerImpl {
                             return ShareControllerSwitchableAccount(account: ShareControllerAppAccountContext(context: accountContext), peer: peer)
                         }
                     })
+                    |> castError(ShareAuthorizationError.self)
                     |> map { accounts in
                         return (environment, ShareControllerAppAccountContext(context: primary), accounts.compactMap { $0 })
                     }
@@ -428,7 +434,6 @@ public class ShareRootControllerImpl {
             }
 
             let applicationInterface: Signal<(ShareControllerEnvironment, ShareControllerAccountContext, PostboxAccessChallengeData, [ShareControllerSwitchableAccount]), ShareAuthorizationError> = accountData
-            |> castError(ShareAuthorizationError.self)
             |> mapToSignal { data -> Signal<(ShareControllerEnvironment, ShareControllerAccountContext, PostboxAccessChallengeData, [ShareControllerSwitchableAccount]), ShareAuthorizationError> in
                 let (environment, context, otherAccounts) = data
                 
