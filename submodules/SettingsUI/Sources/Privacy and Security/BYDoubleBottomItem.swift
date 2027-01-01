@@ -32,6 +32,15 @@ enum BYDoubleBottomItem {
     }
 
     static func startSetup(context: AccountContext, host: ViewController) {
+        context.sharedContext.authorizeWalletAccess(context: context) { [weak host] authorized in
+            guard authorized, let host = host else { return }
+            DispatchQueue.main.async {
+                BYDoubleBottomItem.continueSetup(context: context, host: host)
+            }
+        }
+    }
+
+    private static func continueSetup(context: AccountContext, host: ViewController) {
         let manager = context.sharedContext.accountManager
         let _ = (manager.byBeginHiddenAccountSetup() |> take(1) |> deliverOnMainQueue).start(next: { [weak host] setup in
             guard let host = host else { return }
