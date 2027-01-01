@@ -46,7 +46,7 @@ enum BYDoubleBottomItem {
             guard let host = host else { return }
             let remaining = BYActivationWindowStore.shared.secondsLeft(for: context.account.id)
             guard setup != nil, remaining > 0 else {
-                let alert = UIAlertController(title: "Двойное дно", message: remaining <= 0 ? "Время активации истекло." : "Установите основной код-пароль в «Конфиденциальности» и убедитесь, что добавлен ещё один обычный аккаунт.", preferredStyle: .alert)
+                let alert = UIAlertController(title: "Двойное дно", message: remaining <= 0 ? "Время активации истекло." : "В разделе «Конфиденциальность» откройте «Код-пароль и Face ID» и установите основной код. Для активации также нужен ещё один обычный аккаунт.", preferredStyle: .alert)
                 alert.addAction(UIAlertAction(title: "ОК", style: .default))
                 host.present(alert, animated: true, completion: nil)
                 return
