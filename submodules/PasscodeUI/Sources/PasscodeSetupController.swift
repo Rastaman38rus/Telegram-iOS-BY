@@ -419,6 +419,10 @@ public func applicationPasscodeSetupController(
                     let strings = context.sharedContext.currentPresentationData.with { $0 }.strings
                     let message: String
                     switch error as? PasscodeError {
+                    case .invalidCode?:
+                        message = "Недопустимый код-пароль. Введите другой код."
+                    case .keychain(-25308)?:
+                        message = "Связка ключей недоступна. Разблокируйте устройство и повторите попытку."
                     case let .keychain(status)?:
                         message = "Не удалось сохранить код-пароль в Связке ключей (OSStatus \(status))"
                     case .unavailable?:
