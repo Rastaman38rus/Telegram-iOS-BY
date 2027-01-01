@@ -417,7 +417,18 @@ public func applicationPasscodeSetupController(
                     controller?.updateSetupInputEnabled(true)
                     guard (error as? PasscodeError) != .cancelled else { return }
                     let strings = context.sharedContext.currentPresentationData.with { $0 }.strings
-                    controller?.present(textAlertController(context: context, title: nil, text: strings.PasscodeSettings_UpdateError, actions: [TextAlertAction(type: .defaultAction, title: strings.Common_OK, action: {})]), in: .window(.root))
+                    let message: String
+                    switch error as? PasscodeError {
+                    case let .keychain(status)?:
+                        message = "Не удалось сохранить код-пароль в Связке ключей (OSStatus \(status))"
+                    case .unavailable?:
+                        message = "Хранилище код-пароля недоступно."
+                    case .corrupted?:
+                        message = "Данные код-пароля повреждены."
+                    default:
+                        message = strings.PasscodeSettings_UpdateError
+                    }
+                    controller?.present(textAlertController(context: context, title: nil, text: message, actions: [TextAlertAction(type: .defaultAction, title: strings.Common_OK, action: {})]), in: .window(.root))
                 }
             }
         }
