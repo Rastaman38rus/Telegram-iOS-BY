@@ -565,12 +565,14 @@ public final class PasscodeCredentialStore: @unchecked Sendable {
 
     private func updatePasscode(_ code: String, kind: PasscodeKind, access: PasscodeSession?, createSession: Bool, databaseTransactionId: String? = nil) throws -> (reference: PasscodeCredentialReference, session: PasscodeSession?) {
         guard !Task.isCancelled else { throw PasscodeError.cancelled }
-        if let access { try self.requirePasscodeManagement(access) }
         var record = try self.existingOrCreate()
         let isInitialSetup = record.kind == nil
+        // First setup uses the stored unprotected key, not an unlock session.
+        let managementSession = isInitialSetup ? nil : access
         var key: Data
-        if record.kind != nil {
-            guard let access else { throw PasscodeError.authenticationRequired }
+        if !isInitialSetup {
+            guard let access = managementSession else { throw PasscodeError.authenticationRequired }
+            try self.requirePasscodeManagement(access)
             record = try self.validatedRecord(access)
             key = try access.withKey { $0 }
         } else {
@@ -590,14 +592,14 @@ public final class PasscodeCredentialStore: @unchecked Sendable {
         record.managedPasscode = true
         if let databaseTransactionId { record.databaseTransactionId = databaseTransactionId }
         record.revision &+= 1
-        if let access { _ = try self.validatedRecord(access) }
+        if let access = managementSession { _ = try self.validatedRecord(access) }
         if let session { try session.withKey { _ in } }
         guard !Task.isCancelled else { throw PasscodeError.cancelled }
         // Once writing begins, preserve the committed result so AccountManager can catch up.
         try self.storage.remove("attempts")
         try self.save(record)
         committed = true
-        if let access, (try? access.withKey { _ in true }) != true { session?.invalidate() }
+        if let access = managementSession, (try? access.withKey { _ in true }) != true { session?.invalidate() }
         PasscodeSession.invalidateAll(except: session)
         if Task.isCancelled { session?.invalidate() }
         return (PasscodeCredentialReference(id: record.id, kind: kind), session)
