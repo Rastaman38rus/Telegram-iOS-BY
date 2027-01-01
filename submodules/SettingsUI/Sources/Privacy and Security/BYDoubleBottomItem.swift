@@ -4,11 +4,12 @@ import Display
 import ItemListUI
 import SwiftSignalKit
 import TelegramCore
+import AccountContext
 import TelegramPresentationData
 import PresentationDataUtils
 
 enum BYDoubleBottomItem {
-    private static let icon: UIImage = {
+    static let icon: UIImage = {
         let size = CGSize(width: 29, height: 29)
         return UIGraphicsImageRenderer(size: size).image { _ in
             UIColor(white: 0.29, alpha: 1).setFill()
@@ -28,6 +29,23 @@ enum BYDoubleBottomItem {
     /// Combine with the controller's list state. Rebuild the list on zero to remove the row.
     static func countdown(for accountId: AccountRecordId) -> Signal<Int, NoError> {
         return BYActivationWindowStore.shared.countdown(for: accountId)
+    }
+
+    static func startSetup(context: AccountContext, host: ViewController) {
+        let manager = context.sharedContext.accountManager
+        let _ = (manager.byBeginHiddenAccountSetup() |> take(1) |> deliverOnMainQueue).start(next: { [weak host] setup in
+            guard let host = host else { return }
+            let remaining = BYActivationWindowStore.shared.secondsLeft(for: context.account.id)
+            guard setup != nil, remaining > 0 else {
+                let alert = UIAlertController(title: "Двойное дно", message: "Проверьте, что добавлен обычный аккаунт, установлен основной код-пароль и время активации не истекло.", preferredStyle: .alert)
+                alert.addAction(UIAlertAction(title: "ОК", style: .default))
+                host.present(alert, animated: true, completion: nil)
+                return
+            }
+            let alert = UIAlertController(title: "Активация двойного дна", message: "Для скрытого аккаунта потребуется отдельный код-пароль, отличный от основного. При открытии осталось \(remaining) сек.", preferredStyle: .alert)
+            alert.addAction(UIAlertAction(title: "Закрыть", style: .cancel))
+            host.present(alert, animated: true, completion: nil)
+        })
     }
 
     struct SetupState {
