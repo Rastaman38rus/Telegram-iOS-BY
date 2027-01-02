@@ -1,4 +1,5 @@
 """macOS: python3 check-passcode-signing.py FINAL-SIGNED.ipa"""
+import os
 import plistlib
 import subprocess
 import sys
@@ -10,6 +11,9 @@ with tempfile.TemporaryDirectory() as tmp:
     app, = (Path(tmp) / 'Payload').glob('*.app')
     bundle = plistlib.loads((app / 'Info.plist').read_bytes())['CFBundleIdentifier']
     ent = plistlib.loads(subprocess.check_output(['codesign', '-d', '--entitlements', ':-', str(app)]))
+    expected = os.environ.get('EXPECTED_BUNDLE_ID')
+    if expected and bundle != expected:
+        sys.exit(f'Expected {expected}, found {bundle}')
     group = 'group.' + bundle
     if group not in ent.get('com.apple.security.application-groups', []):
         sys.exit('Missing signed App Group: ' + group)

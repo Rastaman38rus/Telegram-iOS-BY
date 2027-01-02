@@ -10,6 +10,8 @@ permissions:
 jobs:
   build:
     runs-on: xcode-27
+    env:
+      EXPECTED_BUNDLE_ID: ph.telegra.Telegraphse
     defaults:
       run:
         shell: bash
@@ -49,7 +51,7 @@ jobs:
           cd build-system/fake-codesigning
           export OPENSSL="$(brew --prefix openssl@3)/bin/openssl"
           python3 -u - <<'PY'
-          import os, plistlib, subprocess, tempfile, uuid
+          import json, os, plistlib, subprocess, tempfile, uuid
           from datetime import datetime, timedelta, timezone
           from pathlib import Path
 
@@ -57,6 +59,22 @@ jobs:
               return subprocess.check_output([os.environ['OPENSSL'], *args], input=data)
 
           now = datetime.now(timezone.utc).replace(tzinfo=None, microsecond=0)
+          config = Path('../appstore-configuration.json')
+          settings = json.loads(config.read_text())
+          original = settings['bundle_id']
+          target = os.environ['EXPECTED_BUNDLE_ID']
+          settings['bundle_id'] = target
+          config.write_text(json.dumps(settings, indent=2))
+
+          def remap(value):
+              if isinstance(value, str):
+                  return value.replace(original, target)
+              if isinstance(value, list):
+                  return [remap(item) for item in value]
+              if isinstance(value, dict):
+                  return {key: remap(item) for key, item in value.items()}
+              return value
+
           profiles = sorted(Path('profiles').glob('*.mobileprovision'))
           if not profiles:
               raise SystemExit('Missing test profiles')
@@ -69,10 +87,12 @@ jobs:
                   profile = plistlib.loads(subprocess.check_output(['security', 'cms', '-D', '-i', path]))
                   expiry = profile['ExpirationDate']
                   print(path.name, 'expires', expiry, 'UTC')
-                  if expiry > now + timedelta(days=1):
+                  updated = remap(profile)
+                  if updated == profile and expiry > now + timedelta(days=1):
                       continue
                   if cert not in profile['DeveloperCertificates']:
                       raise SystemExit(f'{path}: unexpected test identity')
+                  profile = updated
                   profile.update(CreationDate=now, ExpirationDate=now+timedelta(days=365), TimeToLive=365, UUID=str(uuid.uuid4()).upper())
                   payload = plistlib.dumps(profile)
                   signed = ssl('cms', '-sign', '-binary', '-nodetach', '-md', 'sha256', '-signer', identity, '-inkey', identity, '-outform', 'DER', data=payload)
