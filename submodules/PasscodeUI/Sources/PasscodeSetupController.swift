@@ -423,6 +423,8 @@ public func applicationPasscodeSetupController(
                         message = "Недопустимый код-пароль. Введите другой код."
                     case .keychain(-25308)?:
                         message = "Связка ключей недоступна. Разблокируйте устройство и повторите попытку."
+                    case .keychain(-34018)?:
+                        message = "Код-пароль не сохранён. У приложения нет прав на доступ к нужной группе Связки ключей. Проверьте подпись приложения (OSStatus -34018)."
                     case let .keychain(status)?:
                         message = "Не удалось сохранить код-пароль в Связке ключей (OSStatus \(status))"
                     case .unavailable?:
