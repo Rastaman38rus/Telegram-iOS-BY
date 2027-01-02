@@ -116,6 +116,59 @@ final class PasscodeKeychain: PasscodeStorage {
     private let environment: PasscodeEnvironment
     init(environment: PasscodeEnvironment = .shared) { self.environment = environment }
 
+    #if os(iOS)
+    // A read can report itemNotFound even when adding to this group is denied.
+    // Probe with a unique, non-secret item; never experiment on a real credential.
+    private let groupLock = NSLock()
+    private var selectedGroup: String?
+
+    private func credentialGroup() throws -> String {
+        self.groupLock.lock()
+        defer { self.groupLock.unlock() }
+        if let selectedGroup { return selectedGroup }
+        let shared = try self.environment.sharedAccessGroup()
+        let group: String
+        // Do not silently switch stores after a signing change.
+        let defaults = UserDefaults.standard
+        let key = "PasscodeCore.iOS.credentialGroup.v1"
+        if self.environment.isMainApp, let previous = defaults.string(forKey: key) {
+            if previous == shared {
+                guard try self.canWriteGroup(shared) else { throw PasscodeError.keychain(errSecMissingEntitlement) }
+            } else {
+                guard previous == (try self.environment.privateAccessGroup()) else { throw PasscodeError.unavailable }
+            }
+            group = previous
+        } else if try self.canWriteGroup(shared) {
+            group = shared
+        } else {
+            guard self.environment.isMainApp else { throw PasscodeError.keychain(errSecMissingEntitlement) }
+            group = try self.environment.privateAccessGroup()
+            guard try self.canWriteGroup(group) else { throw PasscodeError.keychain(errSecMissingEntitlement) }
+        }
+        if self.environment.isMainApp { defaults.set(group, forKey: key) }
+        self.selectedGroup = group
+        return group
+    }
+
+    private func canWriteGroup(_ group: String) throws -> Bool {
+        let key: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: "org.telegram.passcode.group-check",
+            kSecAttrAccount as String: UUID().uuidString,
+            kSecAttrAccessGroup as String: group
+        ]
+        var probe = key
+        probe[kSecValueData as String] = Data([0])
+        probe[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+        let status = SecItemAdd(probe as CFDictionary, nil)
+        if status == errSecMissingEntitlement { return false }
+        guard status == errSecSuccess else { throw PasscodeError.keychain(status) }
+        let cleanup = SecItemDelete(key as CFDictionary)
+        guard cleanup == errSecSuccess else { throw PasscodeError.keychain(cleanup) }
+        return true
+    }
+    #endif
+
     func query(_ account: String) throws -> [String: Any] {
         var query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
@@ -123,7 +176,9 @@ final class PasscodeKeychain: PasscodeStorage {
             kSecAttrAccount as String: account,
             kSecAttrSynchronizable as String: false
         ]
-        #if !os(macOS)
+        #if os(iOS)
+        query[kSecAttrAccessGroup as String] = try account.hasPrefix("biometric.") ? self.environment.privateAccessGroup() : self.credentialGroup()
+        #elseif !os(macOS)
         query[kSecAttrAccessGroup as String] = try account.hasPrefix("biometric.") ? self.environment.privateAccessGroup() : self.environment.sharedAccessGroup()
         #endif
         return query
