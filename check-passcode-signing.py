@@ -19,4 +19,14 @@ with tempfile.TemporaryDirectory() as tmp:
         sys.exit('Missing signed App Group: ' + group)
     if not ent.get('application-identifier', '').endswith('.' + bundle):
         sys.exit('Signed application-identifier does not match ' + bundle)
+    profile = app / 'embedded.mobileprovision'
+    if profile.exists():
+        allowed = plistlib.loads(subprocess.check_output(['security', 'cms', '-D', '-i', str(profile)]))['Entitlements']
+        pattern = allowed.get('application-identifier', '')
+        app_id = ent['application-identifier']
+        if pattern != app_id and not (pattern.endswith('*') and app_id.startswith(pattern[:-1])):
+            sys.exit('Provisioning profile does not authorize ' + app_id)
+        groups = allowed.get('com.apple.security.application-groups', [])
+        if group not in groups and '*' not in groups:
+            sys.exit('Provisioning profile does not authorize ' + group)
     print('Signed App Group and application identifier match:', bundle)
