@@ -134,6 +134,8 @@ jobs:
           cd /Users/Shared/telegram-ios/bazel-bin/Telegram
           zip -qr "$RUNNER_TEMP/artifacts/Telegram.DSYMs.zip" ./*.dSYM
           ls -lh "$RUNNER_TEMP/artifacts"
+      - name: Check passcode App Group before release
+        run: python3 check-passcode-signing.py "$RUNNER_TEMP/artifacts/Telegram.ipa"
       - name: Publish test-signed IPA and symbols
         env:
           GH_TOKEN: ${{ github.token }}
